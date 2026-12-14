@@ -4,6 +4,8 @@ import { pool } from './db.js'
 import { jurnal } from './jurnal.js'
 import statistici from './rute/statistici.js'
 import raportJurnal from './rute/jurnal.js'
+import auth from './rute/auth.js'
+import { cereToken } from './autentificare.js'
 
 const app = express()
 const port = Number(process.env.PORT) || 3000
@@ -11,6 +13,7 @@ const port = Number(process.env.PORT) || 3000
 app.use(cors())
 app.use(express.json())
 app.use(jurnal)
+app.use('/api/auth', auth)
 
 app.all('/api/ecou/:id', (req, res) => {
   res.json({ params: req.params, query: req.query, body: req.body })
@@ -54,7 +57,7 @@ app.get('/api/destinatii/caut', async (req, res) => {
   })))
 })
 
-app.post('/api/destinatii', async (req, res) => {
+app.post('/api/destinatii', cereToken, async (req, res) => {
   const { oras, tara, zile } = req.body
   const valid =
     typeof oras === 'string' && oras.trim() !== '' &&
@@ -79,7 +82,7 @@ app.post('/api/destinatii', async (req, res) => {
   })
 })
 
-app.patch('/api/destinatii/:id', async (req, res) => {
+app.patch('/api/destinatii/:id', cereToken, async (req, res) => {
   const id = Number(req.params.id)
   const vizitat = req.body.vizitat
 
@@ -106,6 +109,22 @@ app.patch('/api/destinatii/:id', async (req, res) => {
     id: String(d.id),
     vizitat: Boolean(d.vizitat),
   })
+})
+
+app.delete('/api/destinatii/:id', cereToken, async (req, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ eroare: 'Identificator invalid.' })
+  }
+
+  const [rezultat] = await pool.query(
+    'DELETE FROM destinatii WHERE id = ?',
+    [id],
+  )
+  if (rezultat.affectedRows === 0) {
+    return res.status(404).json({ eroare: 'Destinația nu există.' })
+  }
+  return res.status(204).end()
 })
 
 app.use('/api/statistici', statistici)
